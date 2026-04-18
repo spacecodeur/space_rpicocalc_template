@@ -1,0 +1,28 @@
+[build]
+# Cible par défaut : ARM Cortex-M0+ du RP2040 (Raspberry Pi Pico 1).
+# Sans cette ligne, `cargo build` compilerait pour ton Linux x86_64.
+target = "thumbv6m-none-eabi"
+
+[target.thumbv6m-none-eabi]
+# `cargo run` ne peut pas exécuter un binaire ARM sur ton PC.
+# probe-rs flashe via SWD (Debug Probe), reset, puis ouvre un terminal RTT
+# qui affiche les logs defmt en temps réel. Plus de BOOTSEL à faire.
+runner = "probe-rs run --chip RP2040"
+
+# Options passées au linker :
+# --nmagic  : désactive l'alignement 64 Ko des sections (inutile en MCU).
+# -Tlink.x  : linker script fourni par cortex-m-rt, inclut memory.x.
+# -Tdefmt.x : linker script de defmt, crée la section utilisée par RTT
+#             pour stocker les format strings (lues par probe-rs via debug info).
+rustflags = [
+  "-C", "link-arg=--nmagic",
+  "-C", "link-arg=-Tlink.x",
+  "-C", "link-arg=-Tdefmt.x",
+]
+
+# Filtre de niveau defmt évalué au compile time.
+# En release, defmt ne garde que `error!` par défaut → les `info!` sont
+# strippés et n'apparaissent pas dans le terminal RTT. On force `info`
+# pour le dev. Override ponctuel : `DEFMT_LOG=debug cargo run --release`.
+[env]
+DEFMT_LOG = "info"

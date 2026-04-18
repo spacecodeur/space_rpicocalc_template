@@ -1,0 +1,9 @@
+[template]
+# Version minimale de cargo-generate requise.
+cargo_generate_version = ">=0.18.0"
+
+# Fichiers à ne PAS traiter par le moteur de template Liquid
+# (évite qu'un `{{ ... }}` dans du code/doc interne soit interprété).
+ignore = [
+  "target",
+]

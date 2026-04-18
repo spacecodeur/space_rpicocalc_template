@@ -1,0 +1,11 @@
+{
+  // rust-analyzer doit analyser le code pour la cible embarquée, pas pour
+  // ton host Linux x86_64. Sans ça, il râle que `test`/`std` sont manquants
+  // (ce sont des erreurs fantômes — le vrai `cargo build` marche très bien).
+  "rust-analyzer.cargo.target": "thumbv6m-none-eabi",
+
+  // Empêche rust-analyzer de check-er les targets "tests / benches / examples"
+  // qui pour un projet no_std n'existent pas et génèrent des erreurs.
+  "rust-analyzer.check.allTargets": false,
+  "rust-analyzer.cargo.allTargets": false
+}
