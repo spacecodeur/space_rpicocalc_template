@@ -5,24 +5,18 @@ target = "thumbv6m-none-eabi"
 
 [target.thumbv6m-none-eabi]
 # `cargo run` ne peut pas exécuter un binaire ARM sur ton PC.
-# probe-rs flashe via SWD (Debug Probe), reset, puis ouvre un terminal RTT
-# qui affiche les logs defmt en temps réel. Plus de BOOTSEL à faire.
-runner = "probe-rs run --chip RP2040"
+# elf2uf2-rs convertit l'ELF en UF2 et, avec `-d`, copie automatiquement
+# sur le drive RPI-RP2 monté quand le Pico est en mode BOOTSEL.
+# → Mets le Pico en BOOTSEL (bouton enfoncé au branchement USB), puis
+#   `cargo run --release` flashe et reboote tout seul.
+# Sans drive monté, le UF2 reste dans target/.../<project>.uf2 à copier
+# manuellement.
+runner = "elf2uf2-rs -d"
 
 # Options passées au linker :
 # --nmagic  : désactive l'alignement 64 Ko des sections (inutile en MCU).
 # -Tlink.x  : linker script fourni par cortex-m-rt, inclut memory.x.
-# -Tdefmt.x : linker script de defmt, crée la section utilisée par RTT
-#             pour stocker les format strings (lues par probe-rs via debug info).
 rustflags = [
   "-C", "link-arg=--nmagic",
   "-C", "link-arg=-Tlink.x",
-  "-C", "link-arg=-Tdefmt.x",
 ]
-
-# Filtre de niveau defmt évalué au compile time.
-# En release, defmt ne garde que `error!` par défaut → les `info!` sont
-# strippés et n'apparaissent pas dans le terminal RTT. On force `info`
-# pour le dev. Override ponctuel : `DEFMT_LOG=debug cargo run --release`.
-[env]
-DEFMT_LOG = "info"

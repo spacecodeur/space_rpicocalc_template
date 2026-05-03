@@ -3,18 +3,19 @@
 //! Ce module ne connaît **rien** du hardware : il prend une [`Board`]
 //! contenant des drivers déjà initialisés et fait tourner la boucle principale.
 //!
-//! Ce squelette démontre la pile complète (display + clavier + defmt) :
-//! - Au démarrage, affiche un message centré à l'écran.
-//! - À chaque touche pressée, logge le code ASCII via defmt (visible dans
-//!   le terminal RTT quand tu as lancé `cargo run --release`).
+//! Variante BOOTSEL (sans probe) : pas de logs RTT. Les keypresses sont
+//! affichées directement à l'écran à la place.
 //!
 //! Remplace `run()` par ta propre logique — display et keyboard sont déjà
 //! prêts dans `board`.
+
+use core::fmt::Write;
 
 use embedded_graphics::{
     mono_font::{ascii::FONT_10X20, MonoTextStyle},
     pixelcolor::Rgb565,
     prelude::*,
+    primitives::{PrimitiveStyle, Rectangle},
     text::{Alignment, Baseline, Text, TextStyleBuilder},
 };
 use embedded_hal::delay::DelayNs;
@@ -40,7 +41,7 @@ pub fn run(mut board: Board) -> ! {
     .unwrap();
 
     Text::with_text_style(
-        "Press any key (see defmt logs)",
+        "Press any key:",
         Point::new(160, 170),
         MonoTextStyle::new(&FONT_10X20, Rgb565::WHITE),
         centered,
@@ -50,11 +51,27 @@ pub fn run(mut board: Board) -> ! {
 
     flush(&mut board);
 
-    defmt::info!("app ready — waiting for keypresses");
+    // Zone d'affichage de la dernière touche pressée.
+    let key_pos = Point::new(160, 200);
+    let key_style = MonoTextStyle::new(&FONT_10X20, Rgb565::CYAN);
+    let clear_rect = Rectangle::new(Point::new(0, 200), Size::new(320, 24));
 
     loop {
         if let Some(code) = board.keyboard.read_key() {
-            defmt::info!("key: 0x{:02x} ({=u8:a})", code, code);
+            // Efface l'ancienne ligne avant de redessiner.
+            clear_rect
+                .into_styled(PrimitiveStyle::with_fill(Rgb565::BLACK))
+                .draw(&mut board.display)
+                .unwrap();
+
+            let mut buf = KeyBuf::default();
+            let _ = write!(&mut buf, "key: 0x{:02x} ({})", code, code as char);
+
+            Text::with_text_style(buf.as_str(), key_pos, key_style, centered)
+                .draw(&mut board.display)
+                .unwrap();
+
+            flush(&mut board);
         }
         board.timer.delay_ms(20);
     }
@@ -67,4 +84,29 @@ fn flush(board: &mut Board) {
     board.display.flush().unwrap();
     #[cfg(not(feature = "framebuffer"))]
     let _ = board;
+}
+
+/// Petit buffer pile pour formater une ligne sans `alloc`.
+#[derive(Default)]
+struct KeyBuf {
+    data: [u8; 32],
+    len: usize,
+}
+
+impl KeyBuf {
+    fn as_str(&self) -> &str {
+        // Tout ce qu'on écrit est ASCII → conversion sûre.
+        core::str::from_utf8(&self.data[..self.len]).unwrap_or("")
+    }
+}
+
+impl Write for KeyBuf {
+    fn write_str(&mut self, s: &str) -> core::fmt::Result {
+        let bytes = s.as_bytes();
+        let remaining = self.data.len() - self.len;
+        let n = bytes.len().min(remaining);
+        self.data[self.len..self.len + n].copy_from_slice(&bytes[..n]);
+        self.len += n;
+        Ok(())
+    }
 }

@@ -18,17 +18,11 @@ embedded-hal = "1.0.0"
 embedded-hal-bus = "0.3.0"
 rp-pico = "0.9.0"
 
-# Logging + panic via RTT (lu par probe-rs pendant que le firmware tourne).
-# panic-probe remplace panic-halt : les panics s'affichent dans le terminal
-# au lieu de partir dans un halt silencieux.
-defmt = "1"
-defmt-rtt = "1"
-panic-probe = { version = "1", features = ["print-defmt"] }
+# Pas de probe → pas de logging RTT. On halt simplement en cas de panic.
+panic-halt = "0.2.0"
 st7365p-lcd = { version = "0.11.0", git = "https://github.com/LegitCamper/ST7365P-lcd-rs.git", rev = "6cfc2984c0f72b5c7e4fb5ec8afd0e36353a8bc0" }
 
 [profile.release]
-# debug = 2 : garde les DWARF complets. probe-rs lit les format strings
-# defmt via les debug sections de l'ELF — sans ça, les logs RTT ne se
-# décodent pas. N'augmente PAS la taille du firmware flashé
-# (les debug sections restent côté host dans l'ELF).
-debug = 2
+# LTO + codegen-units=1 → binaire plus petit, utile vu qu'on flashe via UF2.
+lto = true
+codegen-units = 1
